@@ -1,0 +1,31 @@
+[Unit]
+Description=Woodland Wayland compositor session service
+CollectMode=inactive-or-failed
+
+Requires=woodland.socket
+After=woodland.socket
+
+# 接入 DDE 会话链：dde-session 拉 dde-session.target → dde-session-manager →
+# dde-session-pre.target，合成器挂在 pre.target 之前，保证它在 dde-shell 之前
+# 就绪并导出 WAYLAND_DISPLAY。
+Requisite=dde-session-pre.target
+PartOf=dde-session-pre.target
+Before=dde-session-pre.target
+
+[Service]
+Type=notify
+Sockets=woodland.socket
+Slice=session.slice
+# 只在 woodland 会话下启动：woodland-session wrapper export
+# XDG_SESSION_DESKTOP=woodland，treeland 多用户/user 模式是 Treeland，靠这个
+# 区分（对齐 treeland.service 的 TREELAND_RUN_MODE 判断）。
+ExecCondition=/bin/sh -c 'test "$XDG_SESSION_DESKTOP" = "woodland" || exit 2'
+ExecStart=@BINDIR@/woodland
+ExecStartPost=-/usr/bin/systemctl --user set-environment WAYLAND_DISPLAY=woodland.socket
+ExecStop=-/usr/bin/systemctl --user unset-environment WAYLAND_DISPLAY
+
+OOMScoreAdjust=-300
+Nice=-15
+NoNewPrivileges=true
+Restart=on-failure
+RestartSec=1s

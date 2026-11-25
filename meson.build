@@ -1,0 +1,63 @@
+project('woodland-dde-session', 'c',
+  version: '0.1.0',
+  license: 'GPL-2.0-only',
+  meson_version: '>=1.3',
+  default_options: [
+    'warning_level=0',
+    'werror=false',
+  ],
+)
+
+# woodland 的 DDE 会话集成包：只负责把 woodland 合成器接入 DDE 会话链
+# （dde-session），合成器本体在独立的 woodland 仓库，二者解耦。
+#
+# 安装产物：
+#   /usr/share/wayland-sessions/woodland.desktop      —— 登录管理器会话条目
+#   /usr/bin/woodland-session                         —— DDE 会话 wrapper
+#   /usr/lib/systemd/user/woodland.service            —— 挂 dde-session-pre.target
+#   /usr/lib/systemd/user/woodland.socket             —— socket activation
+#   .../dde-session-pre.target.wants/woodland.service  —— 接入 DDE 会话链
+#
+# 未来 noctalia / quickshell / lxqt 等轻量桌面各自独立写 session 仓库，
+# woodland 本体不提供任何会话入口。
+
+install_data(
+  'wayland-sessions/woodland.desktop',
+  install_dir: get_option('datadir') / 'wayland-sessions',
+)
+
+install_data(
+  'woodland-session',
+  install_dir: get_option('bindir'),
+  install_mode: 'rwxr-xr-x',
+)
+
+# systemd 用户单元：Type=notify + socket activation（woodland.socket →
+# woodland.service）。woodland 本体在 C 侧通过 sd_listen_fds 接 socket、
+# sd_notify(READY=1) 报告就绪，这里只需要提供 unit 文件。
+systemd_dep = dependency('systemd', required: false)
+if systemd_dep.found()
+  systemd_user_unit_dir = systemd_dep.get_variable('systemduserunitdir')
+  # ExecStart 要跟随合成器实际安装目录（prefix 默认 /usr/local，发行版打包常设
+  # /usr），用独立的 configuration_data 展开 @BINDIR@。
+  unit_data = configuration_data()
+  unit_data.set('BINDIR', get_option('prefix') / get_option('bindir'))
+  configure_file(
+    input: 'systemd/woodland.service.in',
+    output: 'woodland.service',
+    configuration: unit_data,
+    install: true,
+    install_dir: systemd_user_unit_dir,
+  )
+  install_data(
+    'systemd/woodland.socket',
+    install_dir: systemd_user_unit_dir,
+  )
+  # 接入 DDE 会话链：dde-session-pre.target.wants 里装指向 woodland.service
+  # 的 symlink（与 treeland.service 在 treeland 包里同一位置的做法一致）。
+  install_symlink(
+    'woodland.service',
+    pointing_to: '../woodland.service',
+    install_dir: systemd_user_unit_dir / 'dde-session-pre.target.wants',
+  )
+endif

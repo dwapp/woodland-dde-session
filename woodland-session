@@ -1,0 +1,19 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+
+# woodland 的 DDE 会话入口，对齐 treeland-user-wrapper：
+# 设好会话环境后交给 dde-session，由它启动 systemd 用户链
+# （dde-session.target → dde-session-manager → dde-session-pre.target），
+# 合成器本身由 dde-session-pre.target.wants/woodland.service 拉起。
+
+# 必须是 DDE/Deepin：dde-qt6integration 等 DTK/Qt 风格插件靠它判断
+# 是否启用 deepin 主题，设成 woodland:wlroots 会让应用回退到默认样式。
+export XDG_CURRENT_DESKTOP=DDE
+export XDG_SESSION_TYPE=wayland
+export XDG_SESSION_DESKTOP=woodland
+export QT_QPA_PLATFORM=wayland
+export GDK_BACKEND=wayland,x11
+export SDL_VIDEODRIVER=wayland
+export CLUTTER_BACKEND=wayland
+
+exec dde-session
