@@ -1,51 +1,51 @@
 # woodland-dde-session
 
-把 [woodland](https://github.com/dwapp/woodland) 合成器接入 DDE 会话链（dde-session）的集成包。
+Session integration package that hooks the [woodland](https://github.com/dwapp/woodland) compositor into the DDE session chain (dde-session).
 
-woodland 本体只提供合成器二进制，不提供任何会话入口。本仓库负责 DDE 桌面环境下的会话集成：
+woodland itself only ships the compositor binary and provides no session entry points. This repository handles the DDE desktop session integration:
 
-- 登录管理器会话条目（`wayland-sessions/woodland.desktop`）
-- DDE 会话 wrapper（`woodland-session`，exec `dde-session`）
-- systemd 用户单元（`woodland.service` + `woodland.socket`，挂 `dde-session-pre.target`）
+- Login manager session entry (`wayland-sessions/woodland.desktop`)
+- DDE session wrapper (`woodland-session`, exec `dde-session`)
+- systemd user units (`woodland.service` + `woodland.socket`, hooked to `dde-session-pre.target`)
 
-## 为什么独立成仓库
+## Why a separate repository
 
-woodland 的目标之一是兼容 treeland 生态、运行 DDE 桌面环境，但它本身是通用 Wayland 合成器，未来还会支持 noctalia / quickshell / lxqt 等轻量桌面。这些桌面环境各自需要不同的会话启动方式，因此：
+One of woodland's goals is to be compatible with the treeland ecosystem and run the DDE desktop environment, but it is a general-purpose Wayland compositor that will also support lightweight desktops such as noctalia / quickshell / lxqt in the future. Each of these desktops needs a different session startup mechanism, therefore:
 
-- **woodland 本体**：只含合成器，会话无关。
-- **woodland-dde-session（本仓库）**：DDE 专属会话集成。
-- 未来的 noctalia / quickshell / lxqt 会话，各自独立写 session 仓库。
+- **woodland core**: compositor only, session-agnostic.
+- **woodland-dde-session (this repo)**: DDE-specific session integration.
+- Future noctalia / quickshell / lxqt sessions will each have their own session repository.
 
-## 会话链路
+## Session chain
 
 ```
-登录管理器 (sddm)
-  └─ woodland-session          ← wrapper，设 XDG_CURRENT_DESKTOP=DDE 等
-       └─ exec dde-session     ← DDE 会话入口
+Login manager (sddm)
+  └─ woodland-session          ← wrapper, sets XDG_CURRENT_DESKTOP=DDE etc.
+       └─ exec dde-session     ← DDE session entry point
             └─ dde-session.target
                  └─ dde-session-pre.target
-                      └─ .wants/woodland.service   ← 本仓库安装的 symlink
-                           └─ woodland（合成器，Type=notify + socket activation）
+                      └─ .wants/woodland.service   ← symlink installed by this repo
+                           └─ woodland (compositor, Type=notify + socket activation)
 ```
 
-合成器本体通过 `sd_listen_fds` 接 `woodland.socket`、`sd_notify(READY=1)` 报告就绪，并通过 `systemctl --user set-environment` 导出 `WAYLAND_DISPLAY` / `DISPLAY`。
+The compositor accepts `woodland.socket` via `sd_listen_fds`, reports readiness via `sd_notify(READY=1)`, and exports `WAYLAND_DISPLAY` / `DISPLAY` through `systemctl --user set-environment`.
 
-## 构建与安装
+## Build & install
 
 ```bash
 meson setup build -Dprefix=/usr
 meson install -C build
 ```
 
-依赖：systemd（可选，找到才装 unit 文件）。
+Dependencies: systemd (required — this repo's whole purpose is DDE session integration, so it fails at configure time rather than silently producing a package without the units).
 
-## 与 treeland 的关系
+## Relationship with treeland
 
-本仓库对齐 treeland 包里 `treeland-user-wrapper` / `treeland-user.desktop` / `dde-session-pre.target.wants/treeland.service` 的组织方式。区别在于：
+This repo mirrors how treeland's package organizes `treeland-user-wrapper` / `treeland-user.desktop` / `dde-session-pre.target.wants/treeland.service`. The differences:
 
-- treeland user 模式用 `Type=dbus`（`BusName=org.deepin.Compositor1`）报告就绪，woodland 无 D-Bus 总线名，改用 `Type=notify` + `sd_notify(READY=1)`。
-- 通过 `ExecCondition`（`XDG_SESSION_DESKTOP=woodland`）与 treeland 多用户/user 模式互斥，同一台机器可共存。
+- treeland user mode reports readiness via `Type=dbus` (`BusName=org.deepin.Compositor1`); woodland has no D-Bus bus name and instead uses `Type=notify` + `sd_notify(READY=1)`.
+- An `ExecCondition` (`XDG_SESSION_DESKTOP=woodland`) keeps it mutually exclusive with treeland's multi-user/user mode, so both can coexist on the same machine.
 
-## 许可证
+## License
 
 GPL-2.0-only
