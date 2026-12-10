@@ -12,17 +12,21 @@ project('woodland-dde-session', 'c',
 # （dde-session），合成器本体在独立的 woodland 仓库，二者解耦。
 #
 # 安装产物：
-#   /usr/share/wayland-sessions/woodland.desktop      —— 登录管理器会话条目
-#   /usr/bin/woodland-session                         —— DDE 会话 wrapper
-#   /usr/lib/systemd/user/woodland.service            —— 挂 dde-session-pre.target
-#   /usr/lib/systemd/user/woodland.socket             —— socket activation
-#   .../dde-session-pre.target.wants/woodland.service  —— 接入 DDE 会话链
+#   /usr/share/wayland-sessions/woodland.desktop       —— 登录管理器会话条目
+#   /usr/share/wayland-sessions/woodland-debug.desktop —— 调试会话条目
+#   /usr/bin/woodland-session                          —— DDE 会话 wrapper
+#   /usr/lib/systemd/user/woodland.service             —— 挂 dde-session-pre.target
+#   /usr/lib/systemd/user/woodland.socket              —— socket activation
+#   /usr/lib/systemd/user/woodland-debug.service       —— 调试会话 service
+#   .../dde-session-pre.target.wants/woodland.service   —— 接入 DDE 会话链
+#   .../dde-session-pre.target.wants/woodland-debug.service
 #
 # 未来 noctalia / quickshell / lxqt 等轻量桌面各自独立写 session 仓库，
 # woodland 本体不提供任何会话入口。
 
 install_data(
   'wayland-sessions/woodland.desktop',
+  'wayland-sessions/woodland-debug.desktop',
   install_dir: get_option('datadir') / 'wayland-sessions',
 )
 
@@ -52,14 +56,30 @@ configure_file(
   install: true,
   install_dir: systemd_user_unit_dir,
 )
+# 调试会话 service：不走 socket activation，--socket woodland-debug 起独立
+# socket，同时打开 --trace / --self-check / --debug-ctl。与正式 service 靠
+# XDG_SESSION_DESKTOP 值（woodland vs woodland-debug）互斥。
+configure_file(
+  input: 'systemd/woodland-debug.service.in',
+  output: 'woodland-debug.service',
+  configuration: unit_data,
+  install: true,
+  install_dir: systemd_user_unit_dir,
+)
 install_data(
   'systemd/woodland.socket',
   install_dir: systemd_user_unit_dir,
 )
 # 接入 DDE 会话链：dde-session-pre.target.wants 里装指向 woodland.service
 # 的 symlink（与 treeland.service 在 treeland 包里同一位置的做法一致）。
+# debug service 同样挂进去，靠 ExecCondition 二选一。
 install_symlink(
   'woodland.service',
   pointing_to: '../woodland.service',
+  install_dir: systemd_user_unit_dir / 'dde-session-pre.target.wants',
+)
+install_symlink(
+  'woodland-debug.service',
+  pointing_to: '../woodland-debug.service',
   install_dir: systemd_user_unit_dir / 'dde-session-pre.target.wants',
 )

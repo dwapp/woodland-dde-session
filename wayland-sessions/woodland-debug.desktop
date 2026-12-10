@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Woodland (Debug)
+Comment=Woodland with debug facilities (trace, self-check, wctl write commands)
+Exec=woodland-session --debug
+TryExec=woodland
+Type=Application
+DesktopNames=woodland-debug
+X-Woodland-Socket-Activated=true

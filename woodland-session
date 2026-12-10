@@ -5,12 +5,21 @@
 # 设好会话环境后交给 dde-session，由它启动 systemd 用户链
 # （dde-session.target → dde-session-manager → dde-session-pre.target），
 # 合成器本身由 dde-session-pre.target.wants/woodland.service 拉起。
+#
+# 可选 --debug：走 woodland-debug.service（合成器带 --trace/--self-check/
+# --debug-ctl 起来，XDG_SESSION_DESKTOP=woodland-debug 与正式 service 互斥）。
+
+if [ "$1" = "--debug" ]; then
+    session_desktop=woodland-debug
+else
+    session_desktop=woodland
+fi
 
 # 必须是 DDE/Deepin：dde-qt6integration 等 DTK/Qt 风格插件靠它判断
 # 是否启用 deepin 主题，设成 woodland:wlroots 会让应用回退到默认样式。
 export XDG_CURRENT_DESKTOP=DDE
 export XDG_SESSION_TYPE=wayland
-export XDG_SESSION_DESKTOP=woodland
+export XDG_SESSION_DESKTOP="$session_desktop"
 export QT_QPA_PLATFORM=wayland
 export GDK_BACKEND=wayland,x11
 export SDL_VIDEODRIVER=wayland

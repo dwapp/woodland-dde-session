@@ -1,0 +1,31 @@
+[Unit]
+Description=Woodland Wayland compositor debug session service
+CollectMode=inactive-or-failed
+
+# 接入 DDE 会话链：与正式 woodland.service 同一位置（pre.target 之前），
+# 保证 dde-shell 起来前合成器已就绪并导出 WAYLAND_DISPLAY。
+Requisite=dde-session-pre.target
+PartOf=dde-session-pre.target
+Before=dde-session-pre.target
+
+[Service]
+Type=notify
+Slice=session.slice
+# 只在 debug 会话下启动：woodland-session --debug export
+# XDG_SESSION_DESKTOP=woodland-debug，与正式 woodland.service 的
+# ExecCondition（匹配 woodland）互斥，两者同一台机器可共存。
+ExecCondition=/bin/sh -c 'test "$XDG_SESSION_DESKTOP" = "woodland-debug" || exit 2'
+# 不走 socket activation，用 --socket 起独立 socket（woodland-debug），
+# 与正式 woodland.socket 互不干扰。同时打开全部调试面：
+#   --trace       决策轨迹环形缓冲（wctl get_trace）
+#   --self-check  状态变化后不变量断言
+#   --debug-ctl   打开 wctl 写命令（focus/move/inject_key 等）
+ExecStart=@BINDIR@/woodland --socket woodland-debug --trace --self-check --debug-ctl
+ExecStartPost=-/usr/bin/systemctl --user set-environment WAYLAND_DISPLAY=woodland-debug
+ExecStop=-/usr/bin/systemctl --user unset-environment WAYLAND_DISPLAY
+
+OOMScoreAdjust=-300
+Nice=-15
+NoNewPrivileges=true
+Restart=on-failure
+RestartSec=1s
