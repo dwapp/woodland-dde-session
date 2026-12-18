@@ -20,6 +20,9 @@ ExecCondition=/bin/sh -c 'test "$XDG_SESSION_DESKTOP" = "woodland-debug" || exit
 #   --trace       决策轨迹环形缓冲（wctl get_trace）
 #   --self-check  状态变化后不变量断言
 #   --debug-ctl   打开 wctl 写命令（focus/move/inject_key 等）
+# WOODLAND_LOG=debug 打开 DEBUG 级诊断日志（如 [focus-diag] 焦点/设备插拔追踪），
+# 正式会话保持默认 INFO，只有 debug 会话才刷屏。
+Environment=WOODLAND_LOG=debug
 ExecStart=@BINDIR@/woodland --socket woodland-debug --trace --self-check --debug-ctl
 ExecStartPost=-/usr/bin/systemctl --user set-environment WAYLAND_DISPLAY=woodland-debug
 ExecStop=-/usr/bin/systemctl --user unset-environment WAYLAND_DISPLAY
